@@ -1,0 +1,21 @@
+{
+  "name": "prifly-ext-ios-preview",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "description": "A prifly extension: prifly's iPhone app and iPad app, each in a window of its own on the desktop, live, with a Screenshot button.",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "biome check ."
+  },
+  "dependencies": {
+    "@jimmy927/devwire": "github:jimmy927/devwire#v0.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.14",
+    "@prifly/extension-api": "github:jimmy927/prifly-extension-api#v0.20.0",
+    "@types/bun": "^1.1.14",
+    "typescript": "^7.0.2"
+  }
+}

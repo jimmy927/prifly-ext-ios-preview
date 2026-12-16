@@ -1,0 +1,28 @@
+{
+  "id": "ios-preview",
+  "name": "iPhone and iPad",
+  "description": "prifly's iPhone app and iPad app, each in a window of its own on this computer, to use, look at and take screenshots of. It is the real prifly: what you send there is sent.",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "prompt": "prompt.md",
+  "panels": [
+    {
+      "id": "iphone",
+      "label": "iPhone",
+      "icon": "smartphone",
+      "description": "prifly's iPhone app, live. What you send there is really sent.",
+      "folder": "panel",
+      "page": "index.html",
+      "window": { "width": 480, "height": 1000 }
+    },
+    {
+      "id": "ipad",
+      "label": "iPad",
+      "icon": "tablet",
+      "description": "prifly's iPad app, live. What you send there is really sent.",
+      "folder": "panel",
+      "page": "index.html",
+      "window": { "width": 860, "height": 1000 }
+    }
+  ]
+}

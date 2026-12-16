@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preview</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="device.css" />
+    <script>
+      // Before the first paint: the window says light or dark in the query, the panel is in the path.
+      document.documentElement.classList.toggle(
+        "dark",
+        new URLSearchParams(location.search).get("theme") === "dark",
+      );
+      document.documentElement.dataset.device = /\/ipad\//.test(location.pathname)
+        ? "ipad"
+        : "iphone";
+    </script>
+  </head>
+  <body>
+    <header class="bar">
+      <select id="model" aria-label="Model"></select>
+      <span class="grow"></span>
+      <fieldset class="looks" aria-label="Light or dark">
+        <button type="button" class="icon" data-look="window" data-icon="monitor" aria-label="As the window" title="Light or dark as prifly's window"></button>
+        <button type="button" class="icon" data-look="light" data-icon="sun" aria-label="Light" title="Light"></button>
+        <button type="button" class="icon" data-look="dark" data-icon="moon" aria-label="Dark" title="Dark"></button>
+      </fieldset>
+      <button type="button" class="icon" id="reload" data-icon="reload" aria-label="Reload" title="Load the page again"></button>
+      <button type="button" class="shot" id="shot" data-icon="camera">Screenshot</button>
+    </header>
+    <p class="note" id="note" role="status"></p>
+    <main class="stage" id="stage">
+      <div class="device" id="device">
+        <div class="screen" id="screen">
+          <div class="page" id="page"></div>
+          <div class="cover" id="cover">
+            <div class="spinner" id="spinner"></div>
+            <p id="cover-text"></p>
+            <button type="button" class="shot" id="retry">Retry</button>
+          </div>
+          <div class="status" aria-hidden="true">
+            <span class="time" id="time"></span>
+            <span class="signs" id="signs"></span>
+          </div>
+          <div class="island" aria-hidden="true"></div>
+          <div class="home" aria-hidden="true"></div>
+        </div>
+        <div class="button" aria-hidden="true"></div>
+      </div>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

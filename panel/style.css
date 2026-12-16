@@ -1,0 +1,154 @@
+/* The window's own tokens arrive in a `prifly-look` message (look.js) and
+   override these; these are what the page wears until then. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #16181d;
+  --muted: #f3f4f6;
+  --muted-fg: #6b7280;
+  --border: #e3e5e9;
+  --accent: #eef0f3;
+  --primary: #16181d;
+  --primary-fg: #ffffff;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root.dark {
+  color-scheme: dark;
+  --bg: #111317;
+  --fg: #eceef2;
+  --muted: #1d2127;
+  --muted-fg: #9097a2;
+  --border: #2a2f37;
+  --accent: #222730;
+  --primary: #eceef2;
+  --primary-fg: #16181d;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px / 1.4 var(--font);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px;
+}
+.grow {
+  flex: 1;
+}
+button,
+select {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+select {
+  width: 150px;
+  padding: 0 6px;
+}
+button {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--accent);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+}
+.looks {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.looks button {
+  border-radius: 0;
+}
+.looks button + button {
+  border-left: 0;
+}
+.looks button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.looks button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.looks button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.shot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.shot:hover:not(:disabled) {
+  background: var(--primary);
+  opacity: 0.88;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Always three lines, whatever it says: a message moves nothing. */
+.note {
+  flex: none;
+  height: 52px;
+  margin: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--muted-fg);
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.note[data-tone="bad"] {
+  color: var(--fg);
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

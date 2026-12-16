@@ -1,0 +1,160 @@
+/* The device at its real size in CSS pixels, scaled as a whole by `--fit` (device.js). */
+.device {
+  position: absolute;
+  transform-origin: 0 0;
+  border-radius: calc(var(--radius) + var(--bezel));
+  background: #1b1c1f;
+  box-shadow:
+    0 0 0 2px #4b4d53,
+    0 12px 40px rgb(0 0 0 / 22%);
+}
+.screen {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #f9f9f7;
+  color: #111;
+}
+.screen[data-mode="dark"] {
+  background: #0d0d0d;
+  color: #fff;
+}
+.page,
+.page iframe,
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 40px;
+  background: inherit;
+  font-size: 16px;
+  text-align: center;
+}
+.cover p {
+  min-height: 3em;
+  margin: 0;
+}
+.cover button {
+  height: 40px;
+  border-color: currentColor;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+}
+.cover button:hover:not(:disabled) {
+  background: none;
+}
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgb(128 128 128 / 30%);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cover[data-state="off"] {
+  visibility: hidden;
+}
+.cover[data-state="loading"] button,
+.cover[data-state="failed"] .spinner {
+  visibility: hidden;
+}
+
+.status {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--top);
+  padding: 0 24px;
+  font:
+    600 13px / 1 -apple-system,
+    "SF Pro Text",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+.signs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.signs svg {
+  width: auto;
+  height: 12px;
+  fill: currentColor;
+  stroke: none;
+}
+.island,
+.button,
+.home {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+.device[data-island] .status {
+  padding: 6px 34px 0 50px;
+  font-size: 17px;
+}
+.device[data-island] .island {
+  display: block;
+  top: 14px;
+  left: 50%;
+  width: 124px;
+  height: 36px;
+  margin-left: -62px;
+  border-radius: 18px;
+  background: #000;
+}
+.device[data-home] .home {
+  display: block;
+  bottom: 8px;
+  left: 50%;
+  width: 36%;
+  max-width: 320px;
+  height: 5px;
+  border-radius: 3px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+.device:not([data-home]) .status {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.device:not([data-home]) {
+  border-radius: 44px;
+}
+.device:not([data-home]) .button {
+  display: block;
+  bottom: 10px;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  border: 2px solid #4b4d53;
+  border-radius: 50%;
+}
+
+/* While a picture is taken: a real one has square corners and no island. */
+:root.shooting .screen {
+  border-radius: 0;
+}
+:root.shooting .device .island {
+  display: none;
+}
