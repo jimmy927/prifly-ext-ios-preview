@@ -9,6 +9,10 @@ export type Quad = readonly number[];
  * The clip over `quad` (in the page's CSS pixels) whose picture is `width` pixels wide. DevTools
  * takes a clip in the window's own pixels, `zoom` of them to a CSS pixel, and draws `pixelRatio`
  * picture pixels to a CSS one before the clip's scale.
+ *
+ * The box is where the screen is laid out; it is drawn up to a window pixel beside that, where the
+ * device's outline would show. So the clip starts a window pixel inside, its shape kept, and is
+ * enlarged by that much more.
  */
 export function clipOf(
   quad: Quad,
@@ -20,12 +24,14 @@ export function clipOf(
   const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
   if (xs.length !== 4 || ys.length !== 4 || !(width > 0) || !(height > 0)) return null;
   const { zoom, pixelRatio } = wanted;
+  const kept = 1 - 2 / (pixelRatio * Math.min(width, height));
+  if (!(kept > 0)) return null;
   return {
-    x: left * zoom,
-    y: top * zoom,
-    width: width * zoom,
-    height: height * zoom,
-    scale: wanted.width / (width * pixelRatio),
+    x: (left + (width * (1 - kept)) / 2) * zoom,
+    y: (top + (height * (1 - kept)) / 2) * zoom,
+    width: width * kept * zoom,
+    height: height * kept * zoom,
+    scale: wanted.width / (width * kept * pixelRatio),
   };
 }
 

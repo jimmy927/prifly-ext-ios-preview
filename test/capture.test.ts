@@ -3,6 +3,7 @@ import { clipOf, pngSize } from "../capture/clip";
 import { type FrameTree, previewsIn } from "../capture/find-frame";
 import type { CaptureProblem } from "../capture/problem";
 import { takeShot } from "../capture/take";
+import { fitScale, MODELS, screenOf } from "../panel/devices.js";
 import { type FakePage, fakeDevtools, pngOf } from "./fake-devtools";
 
 const OWN = "http://127.0.0.1:5555";
@@ -49,23 +50,50 @@ const problem = (shot: Promise<unknown>) =>
     (error: CaptureProblem) => error,
   );
 
-test("the clip is the frame's box, enlarged to the device's own pixels", () => {
-  const quad = [10, 20, 211, 20, 211, 457, 10, 457];
-  expect(clipOf(quad, { width: 1206, zoom: 1, pixelRatio: 1 })).toEqual({
-    x: 10,
-    y: 20,
-    width: 201,
-    height: 437,
-    scale: 6,
-  });
-  expect(clipOf(quad, { width: 1206, zoom: 1.25, pixelRatio: 2.5 })).toEqual({
-    x: 12.5,
-    y: 25,
-    width: 251.25,
-    height: 546.25,
-    scale: 2.4,
-  });
-  expect(clipOf([0, 0, 0, 0, 0, 0, 0, 0], { width: 1, zoom: 1, pixelRatio: 1 })).toBeNull();
+const boxQuad = (x: number, y: number, width: number, height: number) => [
+  ...[x, y, x + width, y],
+  ...[x + width, y + height, x, y + height],
+];
+
+test("the clip is in the window's own pixels when the page is zoomed", () => {
+  const plain = clipOf(boxQuad(10, 20, 200, 400), { width: 1200, zoom: 1, pixelRatio: 2 });
+  const zoomed = clipOf(boxQuad(10, 20, 200, 400), { width: 1200, zoom: 1.25, pixelRatio: 2 });
+  expect(plain).toEqual({ x: 10.5, y: 21, width: 199, height: 398, scale: 1200 / 398 });
+  expect(zoomed).toEqual({ x: 13.125, y: 26.25, width: 248.75, height: 497.5, scale: 1200 / 398 });
+});
+
+test("a box with no room for a picture has no clip", () => {
+  const wanted = { width: 1, zoom: 1, pixelRatio: 1 };
+  expect(clipOf(boxQuad(0, 0, 0, 0), wanted)).toBeNull();
+  expect(clipOf(boxQuad(5, 5, 2, 2), wanted)).toBeNull();
+});
+
+test("every device's clip keeps a window pixel off the outline and gives the exact size", () => {
+  for (const model of MODELS) {
+    for (const landscape of [false, true]) {
+      for (const pixelRatio of [1, 1.25, 1.5, 1.75, 2]) {
+        const screen = screenOf(model, landscape);
+        const fit = fitScale(model, landscape, { width: 820, height: 870 });
+        const [x, y, width, height] = [37.4, 112.7, screen.width * fit, screen.height * fit];
+        const wanted = { width: screen.width * model.scale, zoom: 1, pixelRatio };
+        const clip = clipOf(boxQuad(x, y, width, height), wanted);
+        if (clip === null) throw new Error("no clip");
+        const inside = [
+          clip.x - x,
+          clip.y - y,
+          x + width - (clip.x + clip.width),
+          y + height - (clip.y + clip.height),
+        ];
+        for (const gap of inside) {
+          expect(gap * pixelRatio).toBeGreaterThan(0.999);
+          expect(gap * pixelRatio).toBeLessThan(2.3);
+        }
+        const drawn = clip.scale * pixelRatio;
+        expect(clip.width * drawn).toBeCloseTo(screen.width * model.scale, 6);
+        expect(clip.height * drawn).toBeCloseTo(screen.height * model.scale, 6);
+      }
+    }
+  }
 });
 
 test("a PNG's size is read from its header, and only a PNG's", () => {

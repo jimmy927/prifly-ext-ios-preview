@@ -151,9 +151,14 @@
   border-radius: 50%;
 }
 
-/* While a picture is taken: a real one has square corners and no island. */
+/* While a picture is taken: a real one has square corners and no island, and
+   the outline keeps clear of the screen's edge, which can fall between two pixels. */
 :root.shooting .screen {
   border-radius: 0;
+  box-shadow: 0 0 0 4px #f9f9f7;
+}
+:root.shooting .screen[data-mode="dark"] {
+  box-shadow: 0 0 0 4px #0d0d0d;
 }
 :root.shooting .device .island {
   display: none;
