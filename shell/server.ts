@@ -13,6 +13,8 @@ import { answeredHeaders, forwardedHeaders, isUiPage, phonePath } from "./phone-
 import { Tunnel, type TunnelData } from "./tunnel";
 
 const TOKEN_HEADER = "x-prifly-host-token";
+/** The host holds this socket to a phone's gate and counts no window; one from before it ignores the query. */
+const PHONE_SOCKET = "/ws?phone=1";
 /** As the host's own socket: a prompt can carry pictures. */
 const LARGEST_FRAME = 64 * 1024 * 1024;
 const FRAME_BY_LOOPBACK = "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*";
@@ -107,7 +109,7 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
     const headers = await withToken(new Headers());
     if (headers === null) return plain(502, NO_TOKEN);
     const tunnel = await Tunnel.open(
-      `ws://${host.authority()}/ws`,
+      `ws://${host.authority()}${PHONE_SOCKET}`,
       Object.fromEntries(headers),
       (ended) => tunnels.delete(ended),
     );

@@ -1,8 +1,8 @@
 /**
  * What a paired phone's socket is not sent, and may not send: prifly's `remote/phone-gate*.ts`,
- * applied here because the host takes this socket for a window's. One difference: a message type
- * neither list knows passes. These lists are a copy and a newer prifly has types of its own, and
- * the one looking sits at the computer, where nothing is secret from them.
+ * applied here for a host from before `/ws?phone=1`, which takes this socket for a window's. A
+ * newer host applies its own gate, and that is the one that counts: these lists are a copy that
+ * needs no more upkeep. A message type neither list knows passes here.
  */
 
 /** Secrets, and what the host asks of a window on the computer. */

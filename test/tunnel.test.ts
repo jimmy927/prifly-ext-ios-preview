@@ -55,6 +55,11 @@ test("the host gets the token in a header, and neither the cookie nor the page's
   expect(asked?.headers.get("sec-websocket-protocol")).toBeNull();
 });
 
+test("the host is told that the socket is a phone's", async () => {
+  await connected();
+  expect(host.seen.map(({ path }) => path)).toEqual(["/ws?phone=1"]);
+});
+
 test("what the host says before the page's side is open arrives, in order", async () => {
   host.greeting = ["status", "snapshot", "dialog"].map((type) => JSON.stringify({ type, at: 1 }));
   const page = await connected();
