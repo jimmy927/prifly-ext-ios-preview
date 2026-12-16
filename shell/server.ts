@@ -1,7 +1,8 @@
 /**
- * The preview's own server, on loopback and a free port: the part of the iOS app around the page.
- * It serves the host's page with the app's script in it, reads for the page what a phone may read,
- * and carries its socket to the host with the host's token, which the page never gets.
+ * The preview's own server, on loopback and a port prifly's app allows (`port.ts`): the part of the
+ * iOS app around the page. It serves the host's page with the app's script in it, reads for the
+ * page what a phone may read, and carries its socket to the host with the host's token, which the
+ * page never gets.
  */
 
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import type { HostAccess } from "./host-address";
 import { noticePage } from "./notice-page";
 import { rewriteBase, rewriteCss, rewritePage } from "./page-rewrite";
 import { answeredHeaders, forwardedHeaders, isUiPage, phonePath } from "./phone-paths";
+import { listenWhereAllowed } from "./port";
 import { Tunnel, type TunnelData } from "./tunnel";
 
 const TOKEN_HEADER = "x-prifly-host-token";
@@ -142,25 +144,29 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
     return path === null ? plain(403, "forbidden") : read(request, path);
   }
 
-  const server = Bun.serve<TunnelData>({
-    hostname: "127.0.0.1",
-    port: 0,
-    development: false,
-    idleTimeout: 255,
-    async fetch(request, self) {
-      const response = await answer(request, self);
-      return response === undefined ? undefined : guarded(response);
-    },
-    error: () => plain(500, "The preview failed to answer."),
-    websocket: {
-      maxPayloadLength: LARGEST_FRAME,
-      backpressureLimit: LARGEST_FRAME,
-      closeOnBackpressureLimit: true,
-      open: (page) => page.data.tunnel.attach(page),
-      message: (page, data) => page.data.tunnel.up(data),
-      close: (page, code, reason) => page.data.tunnel.pageClosed(code, reason),
-    },
-  });
+  const listen = (at: number) =>
+    Bun.serve<TunnelData>({
+      hostname: "127.0.0.1",
+      port: at,
+      // Bun 1.4.2 shares a port without `development`: a second server would then answer for this one.
+      reusePort: false,
+      development: false,
+      idleTimeout: 255,
+      async fetch(request, self) {
+        const response = await answer(request, self);
+        return response === undefined ? undefined : guarded(response);
+      },
+      error: () => plain(500, "The preview failed to answer."),
+      websocket: {
+        maxPayloadLength: LARGEST_FRAME,
+        backpressureLimit: LARGEST_FRAME,
+        closeOnBackpressureLimit: true,
+        open: (page) => page.data.tunnel.attach(page),
+        message: (page, data) => page.data.tunnel.up(data),
+        close: (page, code, reason) => page.data.tunnel.pageClosed(code, reason),
+      },
+    });
+  const server = listenWhereAllowed(host.authority(), listen);
   const port = server.port ?? 0;
   const guard = new Guard(port);
 

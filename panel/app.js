@@ -1,5 +1,5 @@
 // An iPhone or iPad window: the toolbar, and the app's page in the device's screen. The page comes
-// from the extension's own server, whose port and key are new at each host start, so they are
+// from the extension's own server, whose key, and at times port, is new at each host start, so they are
 // asked for again every few seconds and a new server means a new page.
 
 import { drawMode, drawStatusBar, layDevice } from "./device.js";
@@ -19,6 +19,8 @@ const ASK_MS = 3_000;
 const LOAD_MS = 15_000;
 const NOTE_MS = 20_000;
 const LIVE = "This is your real prifly: what you send here is really sent.";
+const NOT_LOADED =
+  "The page did not load. If it opened in your browser instead, prifly's app does not allow its address.";
 const NO_HOST = "prifly's host does not answer. It is tried again every few seconds.";
 
 let choice = choiceOf(device, null);
@@ -62,7 +64,7 @@ function loadPage() {
   const look = wantedMode();
   drawMode(look);
   cover("loading", `Opening prifly on the ${named}`);
-  loadTimer = setTimeout(() => cover("failed", "The page did not load."), LOAD_MS);
+  loadTimer = setTimeout(() => cover("failed", NOT_LOADED), LOAD_MS);
   frame = document.createElement("iframe");
   frame.name = frameName(choice.model, panelId);
   frame.title = `prifly on the ${named}`;

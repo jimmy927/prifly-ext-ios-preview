@@ -46,7 +46,8 @@ first, and carries the page's `/ws` connection to the host.
 
 Whoever reaches that server could drive your sessions, so:
 
-- it listens on 127.0.0.1 only, on a port the system picks;
+- it listens on 127.0.0.1 only, on the first free port of ten that start with the host's own (42010 to
+  42019 for 4201): prifly's app blocks every other address in its windows;
 - a key, new at each start, goes to the panel alone; it is exchanged for an `HttpOnly`,
   `SameSite=Strict` cookie and leaves the address at once;
 - every request needs the cookie and this server's own `Host`, and `/ws` its exact `Origin` too;

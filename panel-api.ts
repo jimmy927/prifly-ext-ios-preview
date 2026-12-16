@@ -18,7 +18,7 @@ export type PanelHost = {
   pictures: string;
 };
 
-/** Choices are kept in prifly's database: the server's port, and with it the page's storage, is new at each start. */
+/** Choices are kept in prifly's database: the server's port, and with it the page's storage, can change at each start. */
 export class Choices {
   private readonly kept = new Map<Device, Choice>();
   private readonly api: ExtensionApi;
