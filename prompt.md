@@ -8,5 +8,6 @@ open one's screen in your scratchpad and answers with its path: Read that file t
   user to press it. Do not open a browser to imitate it.
 - It is the real prifly, with the user's own sessions in the picture: do not post one anywhere
   without asking.
-- It is prifly's page in Chromium at the device's size, not iOS: fonts, the on-screen keyboard, native
-  screens and Safari's own faults do not show.
+- It is the native app's web build (react-native-web) in Chromium at the device's size, not iOS: SF
+  fonts, the on-screen keyboard, the exact native transitions, pairing and the camera do not show.
+  A host without that build shows the older phone page instead.

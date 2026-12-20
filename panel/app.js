@@ -18,6 +18,7 @@ const panelId = crypto.randomUUID();
 const ASK_MS = 3_000;
 const LOAD_MS = 15_000;
 const NOTE_MS = 20_000;
+const HOST_NAME = "this PC";
 const LIVE = "This is your real prifly: what you send here is really sent.";
 const NOT_LOADED =
   "The page did not load. If it opened in your browser instead, prifly's app does not allow its address.";
@@ -70,7 +71,8 @@ function loadPage() {
   frame.title = `prifly on the ${named}`;
   frame.allow = "clipboard-write; microphone; autoplay";
   const { hostname } = window.location;
-  const told = new URLSearchParams({ insets: insets().join(","), look });
+  // The app shows which computer it is paired with; the preview is this one, and its name is not at hand.
+  const told = new URLSearchParams({ insets: insets().join(","), look, host: HOST_NAME });
   frame.src = `http://${hostname}:${server.port}/enter?key=${server.key}#${told}`;
   $("page").replaceChildren(frame);
 }
@@ -134,9 +136,11 @@ const fromPage = {
     sendInsets();
   },
   failed: ({ text }) => cover("failed", String(text)),
+  // The old page's, which a host without the native build still serves.
   settings: () =>
     note(`The app's own settings are a screen of the ${named}'s: they are not in this preview.`),
   link: ({ url }) => openLink(String(url)).catch((error) => note(error.message, "bad")),
+  // Likewise: the native page reports no theme, it takes `look` from the address.
   theme: ({ mode, chosen }) => {
     drawMode(mode === "dark" ? "dark" : "light");
     const picked = chosen === mode && mode !== wantedMode();

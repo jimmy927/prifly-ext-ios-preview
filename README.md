@@ -6,8 +6,9 @@ take screenshots of.
 **It is your real prifly.** The windows show your own sessions, and what you send, answer, stop or
 archive there really happens.
 
-- **iPhone** and **iPad** (status bar buttons): the app's page at the device's size in CSS pixels,
-  scaled to fit the window, with the device's outline, status bar and safe areas around it.
+- **iPhone** and **iPad** (status bar buttons): the native app's web build (the Expo app, run as
+  a web page) at the device's size in CSS pixels, scaled to fit the window, with the device's
+  outline, status bar and safe areas around it.
 - **Model**: iPhone 17, 17 Pro Max and SE; iPad 11", mini and Pro 13". The iPad can be **rotated**.
 - **Light or dark**: as prifly's window, or one of the two. Changing it, or the model, loads the
   page again.
@@ -20,13 +21,19 @@ Model, rotation and light or dark are remembered. The page's other choices (text
 sections) start fresh when prifly's host restarts, as in a newly installed app: the page gets a new
 address then, and a browser keeps such choices by address.
 
+A host that has no web build of the app (it answers 404 at `/ui/mobile/`) is shown the phone page
+that came before it, with its own script: the windows keep working there, with the old page's look.
+
 ## What it cannot show
 
-The page runs in prifly's own window, which is Chromium, not in iOS:
+The windows show the app's web build: React Native for the web, run in prifly's own window, which is
+Chromium, not in iOS and not native code:
 
-- what Safari's engine (WebKit) draws or does differently, and Apple's fonts;
+- Apple's fonts (SF), and what Safari's engine (WebKit) draws or does differently;
 - the on-screen keyboard, and how the page moves for it;
-- the app's native screens: pairing, scanning the QR code, the app's settings;
+- the exact native transitions, gestures and haptics;
+- pairing and the camera (scanning the QR code), which the web build does not have, and the app's
+  own settings screen of the device;
 - scrolling by dragging. Use the mouse wheel; a press counts as a finger's;
 - dictation: prifly does not let a panel use the microphone.
 
@@ -40,9 +47,18 @@ preview open, prifly takes it that its window is open.
 
 ## How it works
 
-The iOS app is a thin shell round prifly's phone page. Here a small server in the extension
-(`shell/server.ts`) is that shell: it serves the page from prifly's host with the app's script put in
-first, and carries the page's `/ws` connection to the host.
+The iOS app is native (Expo and React Native), and prifly's host serves a web build of it at
+`/ui/mobile/`. Here a small server in the extension (`shell/server.ts`) stands in for the app's
+shell: it serves that build from prifly's host with `shell/preview-boot.js` put in first, and
+carries the page's `/ws` connection to the host. The script gives the page `window.priflyPreview`
+(host name, device, safe area insets and light or dark) before the bundle runs, and on a rotate
+sets new insets and fires `prifly-preview-insets` on the window. The page's reads go to the same
+server, by absolute paths from `/` (`/mockup-page/…`, `/media/…`).
+
+The page and its deep links (`/ui/mobile/…` without a file extension) get the script; the build's
+files (`/ui/mobile/_expo/…`, `/ui/mobile/assets/…`) pass through as they are. If the host answers
+404 for `/ui/mobile/`, the window is sent to the old phone page at `/ui/` instead, which gets
+`shell/bridge-page.js` (a stand-in for the old app's bridge) and the CSS rewriting only it needs.
 
 Whoever reaches that server could drive your sessions, so:
 

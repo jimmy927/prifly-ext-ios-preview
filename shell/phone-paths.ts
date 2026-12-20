@@ -60,8 +60,26 @@ export function phonePath(asked: string): string | null {
   return ROUTES.some((route) => url.pathname.startsWith(route)) ? url.pathname + url.search : null;
 }
 
-/** Whether a path that passed is the app's page itself, not one of its files. */
-export const isUiPage = (path: string): boolean => /^\/ui\/(index\.html)?(\?|$)/.test(path);
+/** Where the host serves the native app's web build; the old page is at `/ui/`. */
+export const MOBILE_ROOT = "/ui/mobile/";
+
+/**
+ * Whether a path that passed is the native app's web page: its index, or a deep link, which the host
+ * answers with that index. A path with an extension in its last segment is one of the build's files.
+ */
+export function isMobilePage(path: string): boolean {
+  if (!URL.canParse(path, NOWHERE)) return false;
+  const { pathname } = new URL(path, NOWHERE);
+  if (pathname !== MOBILE_ROOT.slice(0, -1) && !pathname.startsWith(MOBILE_ROOT)) return false;
+  const layers = undone(pathname);
+  if (layers === null) return false;
+  const lasts = layers.map((layer) => layer.split("/").at(-1) ?? "");
+  return lasts.every((last) => last === "index.html" || !last.includes("."));
+}
+
+/** Whether a path that passed is an app's page itself, the old one's or the native one's, not one of its files. */
+export const isUiPage = (path: string): boolean =>
+  /^\/ui\/(index\.html)?(\?|$)/.test(path) || isMobilePage(path);
 
 function only(headers: Headers, names: readonly string[]): Headers {
   const kept = new Headers();

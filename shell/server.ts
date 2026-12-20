@@ -9,8 +9,15 @@ import { join } from "node:path";
 import { Guard } from "./guard";
 import type { HostAccess } from "./host-address";
 import { noticePage } from "./notice-page";
-import { rewriteBase, rewriteCss, rewritePage } from "./page-rewrite";
-import { answeredHeaders, forwardedHeaders, isUiPage, phonePath } from "./phone-paths";
+import { rewriteBase, rewriteCss, rewriteMobilePage, rewritePage } from "./page-rewrite";
+import {
+  answeredHeaders,
+  forwardedHeaders,
+  isMobilePage,
+  isUiPage,
+  MOBILE_ROOT,
+  phonePath,
+} from "./phone-paths";
 import { listenWhereAllowed } from "./port";
 import { Tunnel, type TunnelData } from "./tunnel";
 
@@ -19,6 +26,8 @@ const TOKEN_HEADER = "x-prifly-host-token";
 const PHONE_SOCKET = "/ws?phone=1";
 /** As the host's own socket: a prompt can carry pictures. */
 const LARGEST_FRAME = 64 * 1024 * 1024;
+/** The phone page that came before the native build, kept for a host without it. */
+const OLD_PAGE = "/ui/";
 const FRAME_BY_LOOPBACK = "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*";
 
 export const UNREACHABLE = "prifly's host does not answer.";
@@ -51,6 +60,8 @@ function failedPage(status: number): Response {
 }
 
 export async function startServer(host: HostAccess): Promise<PreviewServer> {
+  // The native app's web page gets `preview-boot.js`; the old page, the fallback, `bridge-page.js`.
+  const bootScript = await Bun.file(join(import.meta.dir, "preview-boot.js")).text();
   const script = await Bun.file(join(import.meta.dir, "bridge-page.js")).text();
   const tunnels = new Set<Tunnel>();
   let stopped = false;
@@ -81,8 +92,14 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
       // Its words can hold the address; the page needs only that nothing answered.
       return page ? noticePage(502, UNREACHABLE) : plain(502, UNREACHABLE);
     }
-    if (page && !answer.ok) return failedPage(answer.status);
+    if (page && !answer.ok) return unavailable(path, answer.status);
     return rewritten(answer, path, authority, page);
+  }
+
+  /** A host without the native build answers 404 there: the old page is the fallback. */
+  function unavailable(path: string, status: number): Response {
+    // The panel's fragment is kept over this redirect, as over the one from `/enter`.
+    return status === 404 && isMobilePage(path) ? redirect(OLD_PAGE) : failedPage(status);
   }
 
   async function rewritten(
@@ -93,7 +110,9 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
   ): Promise<Response> {
     const headers = answeredHeaders(answer.headers);
     const { pathname } = new URL(path, "http://phone.invalid");
-    const kind = pathname.startsWith("/ui/") ? /\.(m?js|css)$/.exec(pathname)?.[1] : undefined;
+    // The native build's files, its bundle among them, are passed on as the host sends them.
+    const old = pathname.startsWith("/ui/") && !pathname.startsWith(MOBILE_ROOT);
+    const kind = old ? /\.(m?js|css)$/.exec(pathname)?.[1] : undefined;
     if (!page && (kind === undefined || answer.status !== 200)) {
       return new Response(answer.body, { status: answer.status, headers });
     }
@@ -101,6 +120,7 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
       headers.delete(name);
     }
     const text = await answer.text();
+    if (isMobilePage(path)) return new Response(rewriteMobilePage(text, bootScript), { headers });
     if (page) return new Response(rewritePage(text, authority, script), { headers });
     const based = rewriteBase(text, authority);
     return new Response(kind === "css" ? rewriteCss(based) : based, { headers });
@@ -122,13 +142,16 @@ export async function startServer(host: HostAccess): Promise<PreviewServer> {
     return plain(400, "not a socket");
   }
 
+  function redirect(location: string, cookie?: string): Response {
+    const headers = new Headers({ location, "cache-control": "no-store" });
+    if (cookie !== undefined) headers.set("set-cookie", cookie);
+    return new Response(null, { status: 303, headers });
+  }
+
   /** The key, once, for the cookie: then the address holds nothing. */
   function enter(url: URL): Response {
     if (!guard.keyOk(url.searchParams.get("key"))) return plain(403, "forbidden");
-    return new Response(null, {
-      status: 303,
-      headers: { location: "/ui/", "set-cookie": guard.setCookie(), "cache-control": "no-store" },
-    });
+    return redirect(MOBILE_ROOT, guard.setCookie());
   }
 
   async function answer(request: Request, server: Bun.Server<TunnelData>) {

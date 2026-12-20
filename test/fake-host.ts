@@ -9,6 +9,14 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="UTF-8">
 <script>window.first = typeof window.priflyPhone;</script>
 <style>html { padding: env(safe-area-inset-top) }</style>
 <script type="module" crossorigin src="BASE/ui/assets/index-1.js"></script></head><body></body></html>`;
+/** The native app's web build: absolute `/ui/mobile/` URLs, as Expo writes them. */
+const MOBILE_PAGE = `<!doctype html><html lang="en"><head><meta charset="UTF-8">
+<script>window.first = typeof window.priflyPreview;</script>
+<style>html { padding: env(safe-area-inset-top) }</style>
+<script defer src="/ui/mobile/_expo/static/js/web/entry-1.js"></script></head><body><div id="root"></div></body></html>`;
+/** A bundle that holds what the old page's rewriting would change, to show that it is not applied. */
+const MOBILE_BUNDLE =
+  'window.safe="env(safe-area-inset-top)";window.at="http://BASE/ui/x";window.m="(hover:hover)";';
 const CSS =
   ".pt-\\[env\\(safe-area-inset-top\\)\\]{padding-top:env(safe-area-inset-top)}@media (hover:hover){a:hover{color:red}}";
 
@@ -23,14 +31,28 @@ export type FakeHost = {
   /** Sent on each socket as it opens, as the host greets a window. */
   greeting: string[];
   token: string;
+  /** Whether the host has the native app's web build; without it `/ui/mobile/` is a 404, as on an older host. */
+  mobile: boolean;
   stop(): void;
 };
 
-function answer(path: string, port: number): Response {
+function answer(path: string, port: number, mobile: boolean): Response {
   const base = `http://127.0.0.1:${port}`;
   const headers = { "set-cookie": "prifly-host-4201=hostcookie; Path=/", "x-own": "host" };
   const send = (body: string, type: string) =>
     new Response(body, { headers: { ...headers, "content-type": type } });
+  if (path.startsWith("/ui/mobile/") || path === "/ui/mobile") {
+    if (!mobile) return new Response("not found", { status: 404, headers });
+    if (path === "/ui/mobile/_expo/static/js/web/entry-1.js") {
+      return send(MOBILE_BUNDLE.replaceAll("BASE", `127.0.0.1:${port}`), "text/javascript");
+    }
+    // Any path that is not a file answers the page, so that a deep link reaches the app's router.
+    const last = path.split("/").at(-1) ?? "";
+    if (last === "" || last === "index.html" || !last.includes(".")) {
+      return send(MOBILE_PAGE, "text/html; charset=utf-8");
+    }
+    return new Response("not found", { status: 404, headers });
+  }
   if (path === "/ui/") return send(PAGE.replaceAll("BASE", base), "text/html; charset=utf-8");
   if (path === "/ui/assets/index-1.js") return send(`load("${base}/ui/b.js")`, "text/javascript");
   if (path === "/ui/assets/index-1.css") return send(CSS, "text/css");
@@ -46,6 +68,7 @@ export function fakeHost(): FakeHost {
     closes: [],
     greeting: [],
     token: TOKEN,
+    mobile: true,
   };
   const server: Server<undefined> = Bun.serve<undefined>({
     hostname: "127.0.0.1",
@@ -60,7 +83,7 @@ export function fakeHost(): FakeHost {
       if (url.pathname === "/ws") {
         return self.upgrade(request) ? undefined : new Response("no", { status: 400 });
       }
-      return answer(url.pathname, self.port ?? 0);
+      return answer(url.pathname, self.port ?? 0, made.mobile);
     },
     websocket: {
       open(socket) {

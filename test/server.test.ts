@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { request as rawRequest } from "node:http";
 import { type PreviewServer, startServer } from "../shell/server";
-import { type FakeHost, fakeHost, TOKEN } from "./fake-host";
+import { type FakeHost, fakeHost, TOKEN, until } from "./fake-host";
 
 let host: FakeHost;
 let server: PreviewServer;
@@ -41,7 +41,7 @@ afterEach(async () => {
 test("the key becomes a cookie named with the port, and leaves the address", async () => {
   const answer = await enter(server.key);
   expect(answer.status).toBe(303);
-  expect(answer.headers.get("location")).toBe("/ui/");
+  expect(answer.headers.get("location")).toBe("/ui/mobile/");
   const set = answer.headers.get("set-cookie") ?? "";
   expect(set).toMatch(
     new RegExp(`^prifly-ios-${server.port}=[0-9a-f]{64}; Path=/; HttpOnly; SameSite=Strict$`),
@@ -58,7 +58,15 @@ test("a wrong or missing key gives no cookie", async () => {
 });
 
 test("without the cookie nothing is read, and the host is never asked", async () => {
-  const paths = ["/ui/", "/ui/assets/index-1.js", "/media/s/x", "/ws"];
+  const paths = [
+    "/ui/",
+    "/ui/assets/index-1.js",
+    "/ui/mobile/",
+    "/ui/mobile/session/abc",
+    "/ui/mobile/_expo/static/js/web/entry-1.js",
+    "/media/s/x",
+    "/ws",
+  ];
   const tried = ["", `prifly-ios-${server.port}=wrong`, `prifly-ios=${cookie.split("=")[1]}`];
   for (const path of paths) {
     for (const given of tried) {
@@ -113,6 +121,93 @@ test("the app's script is the page's first, and its files are this server's", as
   expect(await (await get("/ui/assets/index-1.js")).text()).toBe('load("/ui/b.js")');
 });
 
+test("the native page has the preview's script first of all, and nothing else rewritten", async () => {
+  const answer = await get("/ui/mobile/");
+  const html = await answer.text();
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("content-type")).toContain("text/html");
+  expect(html).toMatch(/<head><script>[\s\S]*priflyPreview[\s\S]*<\/script><meta charset/);
+  expect(html.indexOf("priflyPreview")).toBeLessThan(html.indexOf("window.first"));
+  expect(html.indexOf("priflyPreview")).toBeLessThan(html.indexOf("entry-1.js"));
+  // Not the old page's script, nor the old page's rewriting of the style.
+  expect(html).not.toContain("priflyPhone");
+  expect(html).toContain("padding: env(safe-area-inset-top)");
+  expect(html).toContain('src="/ui/mobile/_expo/static/js/web/entry-1.js"');
+  expect(host.seen.map(({ path }) => path)).toEqual(["/ui/mobile/"]);
+});
+
+test("a deep link of the native app gets its page, as does a query on its index", async () => {
+  for (const path of ["/ui/mobile/session/abc", "/ui/mobile/index.html", "/ui/mobile/?a=1"]) {
+    const answer = await get(path);
+    const html = await answer.text();
+    expect([path, answer.status]).toEqual([path, 200]);
+    expect(html).toContain("priflyPreview");
+    expect(html).toContain("entry-1.js");
+  }
+  expect(host.seen.map(({ path }) => path)).toEqual([
+    "/ui/mobile/session/abc",
+    "/ui/mobile/index.html",
+    "/ui/mobile/?a=1",
+  ]);
+});
+
+test("the native build's files pass through as the host sends them", async () => {
+  const answer = await get("/ui/mobile/_expo/static/js/web/entry-1.js");
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("content-type")).toContain("javascript");
+  expect(await answer.text()).toBe(
+    `window.safe="env(safe-area-inset-top)";window.at="http://127.0.0.1:${host.port}/ui/x";window.m="(hover:hover)";`,
+  );
+  const missing = await get("/ui/mobile/assets/none.png");
+  expect(missing.status).toBe(404);
+  expect(await missing.text()).toBe("not found");
+});
+
+test("a host without the native build sends the window to the old page, script and all", async () => {
+  host.mobile = false;
+  for (const path of ["/ui/mobile/", "/ui/mobile/session/abc"]) {
+    const answer = await get(path);
+    expect([path, answer.status, answer.headers.get("location")]).toEqual([path, 303, "/ui/"]);
+  }
+  const old = await (await get("/ui/")).text();
+  expect(old).toContain("priflyPhone");
+  expect(old).not.toContain("priflyPreview");
+  expect(old).toContain('src="/ui/assets/index-1.js"');
+  expect(await (await get("/ui/assets/index-1.js")).text()).toBe('load("/ui/b.js")');
+});
+
+test("another failure of the native page is said to the panel, not answered with the old page", async () => {
+  host.token = "another";
+  const refused = await get("/ui/mobile/");
+  expect([refused.status, await refused.text()]).toEqual([
+    502,
+    expect.stringContaining('"op":"failed"'),
+  ]);
+});
+
+test("the native page's socket is the tunnel to the host, as the old page's", async () => {
+  host.greeting.push("hello");
+  const socket = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, {
+    headers: { cookie, origin: base },
+  });
+  const said: string[] = [];
+  socket.addEventListener("message", (event) => said.push(String(event.data)));
+  await until("the greeting", () => said.length === 1);
+  socket.send("from the page");
+  await until("the host hears it", () => host.heard.length === 1);
+  socket.close();
+  expect(said).toEqual(["hello"]);
+  expect(host.heard).toEqual(["from the page"]);
+  expect(host.seen.map(({ path }) => path)).toEqual(["/ws?phone=1"]);
+  expect(host.seen[0]?.headers.get("x-prifly-host-token")).toBe(TOKEN);
+});
+
+test("a read at the origin, as the native page makes it, reaches the host's route", async () => {
+  const answer = await get("/media/s/x?path=a", { referer: `${base}/ui/mobile/` });
+  expect(await answer.text()).toBe("0123456789");
+  expect(host.seen.map(({ path }) => path)).toEqual(["/media/s/x?path=a"]);
+});
+
 test("the stylesheet's safe area is the device's, its class names untouched", async () => {
   const css = await (await get("/ui/assets/index-1.css")).text();
   expect(css).toBe(
@@ -140,7 +235,8 @@ test("the token and the key are in no answer, the failed ones included", async (
     said.push(await answer.text(), JSON.stringify([...answer.headers]));
   };
   const all = async () => {
-    for (const path of ["/ui/", "/ui/assets/index-1.js", "/media/x", "/ui/none", "/nope", "/ws"]) {
+    const paths = ["/ui/", "/ui/assets/index-1.js", "/ui/mobile/", "/media/x", "/ui/none", "/nope"];
+    for (const path of [...paths, "/ws"]) {
       await note(await get(path));
       await note(await get(path, { cookie: "" }));
     }
